@@ -310,6 +310,8 @@ pub fn svc_handle_default_rpc(method: &str, info: &services::ServiceInfo) -> Rpc
     match method {
         "test" => Ok(None),
         "info" => Ok(Some(pack(info)?)),
+        #[cfg(feature = "mimalloc")]
+        "allocator.stats" => Ok(Some(pack(&crate::allocator::snapshot()?)?)),
         "stop" => {
             svc_terminate();
             Ok(None)
