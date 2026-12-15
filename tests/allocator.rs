@@ -62,7 +62,9 @@ fn snapshot_wire_compatibility() {
         assert_eq!(key.as_ref(), name);
         wire.stats.insert(name.into(), i as u64);
     }
-    let snapshot: Snapshot = unpack(&pack(&wire).unwrap()).unwrap();
+    let snapshot: eva_common::common_payloads::AllocatorSnapshot =
+        unpack(&pack(&wire).unwrap()).unwrap();
+    let snapshot: Snapshot = snapshot;
     assert_eq!(snapshot.stats[&Stat::PeakReserved], 4);
     assert_eq!(unpack::<Wire>(&pack(&snapshot).unwrap()).unwrap(), wire);
 }
