@@ -1,5 +1,4 @@
-#[cfg(feature = "mimalloc")]
-mod allocator;
+pub mod allocator;
 pub mod bitman;
 #[cfg(feature = "controller")]
 pub mod controller;

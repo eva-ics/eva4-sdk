@@ -1,4 +1,6 @@
+use eva_common::payload::{pack, unpack};
 use eva_common::services::ServiceInfo;
+use eva_sdk::allocator::{Snapshot, Stat};
 use eva_sdk::service::svc_handle_default_rpc;
 
 #[test]
@@ -20,6 +22,9 @@ fn allocator_stats() {
     #[cfg(feature = "mimalloc")]
     {
         let data = result.unwrap().unwrap();
+        let snapshot: Snapshot = unpack(&data).unwrap();
+        assert_eq!(snapshot.kind, "mimalloc");
+        assert!(snapshot.stats[&Stat::PeakCommitted] > 0);
         let reply: serde_json::Value = eva_common::payload::unpack(&data).unwrap();
         assert_eq!(reply["kind"], "mimalloc");
         let stats = reply["stats"].as_object().unwrap();
@@ -28,4 +33,36 @@ fn allocator_stats() {
         }
         assert!(stats.values().all(serde_json::Value::is_u64));
     }
+}
+
+#[test]
+fn snapshot_wire_compatibility() {
+    use std::collections::BTreeMap;
+    #[derive(serde::Serialize, serde::Deserialize, Debug, PartialEq)]
+    struct Wire {
+        kind: String,
+        stats: BTreeMap<String, u64>,
+    }
+    let mut wire = Wire {
+        kind: "mimalloc".into(),
+        stats: BTreeMap::new(),
+    };
+    for (i, (key, name)) in [
+        (Stat::Allocated, "allocated"),
+        (Stat::Committed, "committed"),
+        (Stat::PeakCommitted, "peak_committed"),
+        (Stat::Reserved, "reserved"),
+        (Stat::PeakReserved, "peak_reserved"),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        assert_eq!(name.parse::<Stat>().unwrap(), key);
+        assert_eq!(key.to_string(), name);
+        assert_eq!(key.as_ref(), name);
+        wire.stats.insert(name.into(), i as u64);
+    }
+    let snapshot: Snapshot = unpack(&pack(&wire).unwrap()).unwrap();
+    assert_eq!(snapshot.stats[&Stat::PeakReserved], 4);
+    assert_eq!(unpack::<Wire>(&pack(&snapshot).unwrap()).unwrap(), wire);
 }
